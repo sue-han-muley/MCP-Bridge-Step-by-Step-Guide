@@ -1,0 +1,370 @@
+openapi: 3.0.0
+info:
+  version: 1.0.0
+  title: Horizon Expeditions Vendor Shipping Tracking API
+  description: |
+    API for managing vendor shipping information and tracking shipments across multiple carriers.
+    This API allows Horizon Expeditions to collect shipping data from vendors and integrate
+    with major shipping companies for real-time tracking capabilities.
+
+    ## Authentication
+    All endpoints require either an API key (`X-API-Key` header) or a JWT Bearer token.
+
+    ## Rate Limiting
+    Requests are limited to 1000/hour per API key. Rate limit headers are included in all responses.
+  contact:
+    name: Horizon Expeditions API Team
+    email: api-support@horizon-expeditions.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: https://vendor-shipping-tracking-process-api-daj4pg.cowof8.usa-w1.cloudhub.io/api
+    description: Production server
+
+security:
+  - ApiKeyAuth: []
+  - BearerAuth: []
+
+paths:
+  /shipments/{shipmentId}/tracking:
+    get:
+      summary: Get real-time tracking information for a shipment
+      operationId: getShipmentTracking
+      tags:
+        - Tracking
+      parameters:
+        - $ref: '#/components/parameters/ShipmentIdParam'
+      responses:
+        '200':
+          description: Tracking information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackingInfo'
+              example:
+                trackingNumber: "776648790327"
+                carrier: "fedex"
+                status: "in-transit"
+                estimatedDelivery: "2026-03-13T23:59:00Z"
+                events:
+                  - timestamp: "2026-03-11T15:30:00Z"
+                    status: "In transit"
+                    location: "Indianapolis, IN"
+                    description: "Package in transit to destination"
+                  - timestamp: "2026-03-11T10:47:00Z"
+                    status: "Departed FedEx location"
+                    location: "Chicago, IL"
+                    description: "Left FedEx facility"
+                  - timestamp: "2026-03-11T08:22:00Z"
+                    status: "Picked up"
+                    location: "Chicago, IL"
+                    description: "Package picked up by FedEx courier"
+                  - timestamp: "2026-03-11T08:14:00Z"
+                    status: "Label created"
+                    location: "Chicago, IL"
+                    description: "Shipping label created; awaiting carrier pickup"
+                lastUpdated: "2026-03-11T15:30:00Z"
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /tracking/{trackingNumber}:
+    get:
+      summary: Track a shipment by tracking number
+      operationId: trackByNumber
+      tags:
+        - Tracking
+      parameters:
+        - name: trackingNumber
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Tracking number from the carrier
+          example: "776648790327"
+        - name: carrier
+          in: query
+          schema:
+            type: string
+            enum: [ups, fedex, usps, dhl, amazon, ontrac, lasership]
+          description: Carrier name (optional — auto-detected from tracking number format if not provided)
+          example: fedex
+      responses:
+        '200':
+          description: Tracking information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackingInfo'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /webhooks/tracking:
+    post:
+      summary: Receive inbound tracking updates from carriers
+      operationId: receiveTrackingWebhook
+      description: |
+        Inbound endpoint for carrier tracking push notifications. This endpoint is called
+        by carriers (FedEx, UPS, etc.) when a shipment status changes. Secured via
+        carrier-specific HMAC signature verification.
+      tags:
+        - Webhooks
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrackingWebhook'
+            example:
+              trackingNumber: "776648790327"
+              carrier: "fedex"
+              shipmentId: "f47ac10b-58cc-4372-a567-0e02b2c3d479"
+              event:
+                timestamp: "2026-03-11T15:30:00Z"
+                status: "In transit"
+                location: "Indianapolis, IN"
+                description: "Package in transit to destination"
+      responses:
+        '200':
+          description: Webhook processed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Tracking update processed successfully"
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    ShipmentIdParam:
+      name: shipmentId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: Unique shipment identifier
+      example: "f47ac10b-58cc-4372-a567-0e02b2c3d479"
+
+  schemas:
+    TrackingInfo:
+      type: object
+      required:
+        - trackingNumber
+        - carrier
+        - status
+        - events
+      properties:
+        trackingNumber:
+          type: string
+          description: Carrier tracking number
+          example: "776648790327"
+        carrier:
+          type: string
+          enum: [ups, fedex, usps, dhl, amazon, ontrac, lasership]
+          description: Shipping carrier
+          example: "fedex"
+        status:
+          type: string
+          enum: [label-created, picked-up, in-transit, out-for-delivery, delivered, exception, returned]
+          description: Current tracking status
+          example: "in-transit"
+        estimatedDelivery:
+          type: string
+          format: date-time
+          description: Carrier-estimated delivery timestamp
+          example: "2026-03-13T23:59:00Z"
+        actualDelivery:
+          type: string
+          format: date-time
+          description: Actual delivery timestamp (null until delivered)
+        events:
+          type: array
+          description: Chronological list of tracking events (most recent first)
+          items:
+            $ref: '#/components/schemas/TrackingEvent'
+        lastUpdated:
+          type: string
+          format: date-time
+          description: Timestamp of the last tracking update from the carrier
+          example: "2026-03-11T15:30:00Z"
+
+    TrackingEvent:
+      type: object
+      required:
+        - timestamp
+        - status
+        - location
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+          description: Event timestamp
+          example: "2026-03-11T15:30:00Z"
+        status:
+          type: string
+          description: Short status label from the carrier
+          example: "In transit"
+        location:
+          type: string
+          description: City and state of the event
+          example: "Indianapolis, IN"
+        description:
+          type: string
+          description: Carrier-provided detail for the event
+          example: "Package in transit to destination"
+
+    TrackingWebhook:
+      type: object
+      required:
+        - trackingNumber
+        - carrier
+        - event
+      properties:
+        trackingNumber:
+          type: string
+          description: Carrier tracking number
+          example: "776648790327"
+        carrier:
+          type: string
+          enum: [ups, fedex, usps, dhl, amazon, ontrac, lasership]
+          description: Originating carrier
+          example: "fedex"
+        event:
+          $ref: '#/components/schemas/TrackingEvent'
+        shipmentId:
+          type: string
+          format: uuid
+          description: Associated Horizon shipment ID (if known)
+          example: "f47ac10b-58cc-4372-a567-0e02b2c3d479"
+
+    Error:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          description: Machine-readable error code
+          example: "RESOURCE_NOT_FOUND"
+        message:
+          type: string
+          description: Human-readable error description
+          example: "Shipment with ID 'f47ac10b-58cc-4372-a567-0e02b2c3d479' was not found."
+        details:
+          type: object
+          description: Additional context for the error
+          example:
+            field: "shipmentId"
+            rejectedValue: "f47ac10b-58cc-4372-a567-0e02b2c3d479"
+        timestamp:
+          type: string
+          format: date-time
+          description: Timestamp when the error occurred
+          example: "2026-03-11T10:30:00Z"
+
+  responses:
+    BadRequestError:
+      description: Bad request — invalid parameters or request body
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: "INVALID_REQUEST"
+            message: "The 'carrier' field must be one of: ups, fedex, usps, dhl, amazon, ontrac, lasership."
+            timestamp: "2026-03-11T10:30:00Z"
+
+    UnauthorizedError:
+      description: Unauthorized — missing or invalid API key or Bearer token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: "UNAUTHORIZED"
+            message: "API key is missing or invalid."
+            timestamp: "2026-03-11T10:30:00Z"
+
+    NotFoundError:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: "RESOURCE_NOT_FOUND"
+            message: "The requested resource was not found."
+            timestamp: "2026-03-11T10:30:00Z"
+
+    ConflictError:
+      description: Resource conflict — e.g. duplicate vendor email
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: "DUPLICATE_RESOURCE"
+            message: "A vendor with email 'shipping@acme-industrial.com' already exists."
+            timestamp: "2026-03-11T10:30:00Z"
+
+    UnprocessableEntityError:
+      description: Unprocessable entity — request is well-formed but contains semantic errors
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: "VALIDATION_ERROR"
+            message: "Package weight must be greater than 0."
+            details:
+              field: "packages[0].weight"
+              value: -1
+            timestamp: "2026-03-11T10:30:00Z"
+
+    InternalServerError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: "INTERNAL_ERROR"
+            message: "An unexpected error occurred. Please try again or contact api-support@horizon-expeditions.com."
+            timestamp: "2026-03-11T10:30:00Z"
+
+tags:
+  - name: Tracking
+    description: Real-time shipment tracking by shipment ID or tracking number
+  - name: Webhooks
+    description: Outbound webhook subscriptions and inbound carrier event ingestion

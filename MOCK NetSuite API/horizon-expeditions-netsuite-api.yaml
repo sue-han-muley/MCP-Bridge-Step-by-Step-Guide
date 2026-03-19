@@ -1,0 +1,2234 @@
+openapi: 3.0.0
+info:
+  title: Horizon Expeditions NetSuite Supply Chain API
+  version: 2.0.0
+  description: >
+    Supply chain integration API for Horizon Expeditions, connecting NetSuite ERP
+    to manage vendors, purchase orders, inventory, goods receipts, shipments, and
+    transfer orders across vessels and port warehouses.
+  contact:
+    name: Horizon Expeditions API Support
+    email: api-support@horizonexpeditions.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: https://horizon-netsuite-sapi-daj4pg.cowof8.usa-w1.cloudhub.io
+    description: Production server
+
+security:
+  - bearerAuth: []
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+
+    # ─── Vendor ────────────────────────────────────────────────────────────────
+    Vendor:
+      type: object
+      required:
+        - name
+        - category
+        - currency
+      properties:
+        id:
+          type: string
+          example: "VEND-0042"
+        name:
+          type: string
+          example: "Pacific Marine Supplies Ltd."
+        category:
+          type: string
+          enum: [marine_supplies, provisions, fuel, safety_equipment, maintenance_parts, excursion_equipment, port_services, other]
+          example: "marine_supplies"
+        status:
+          type: string
+          enum: [active, inactive, on_hold]
+          example: "active"
+        currency:
+          type: string
+          example: "USD"
+        paymentTerms:
+          type: string
+          example: "Net 30"
+        taxId:
+          type: string
+          example: "98-7654321"
+        primaryContact:
+          $ref: '#/components/schemas/VendorContact'
+        address:
+          $ref: '#/components/schemas/Address'
+        preferredPorts:
+          type: array
+          items:
+            type: string
+          example: ["PORT-SEA", "PORT-ANC", "PORT-JNU"]
+        createdAt:
+          type: string
+          format: date-time
+          example: "2023-04-12T08:00:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+          example: "2026-01-15T14:22:00Z"
+
+    VendorContact:
+      type: object
+      properties:
+        name:
+          type: string
+          example: "Derek Nguyen"
+        email:
+          type: string
+          format: email
+          example: "d.nguyen@pacificmarinesupplies.com"
+        phone:
+          type: string
+          example: "+1-206-555-0198"
+
+    Address:
+      type: object
+      properties:
+        street:
+          type: string
+          example: "1820 Harbor Ave SW"
+        city:
+          type: string
+          example: "Seattle"
+        state:
+          type: string
+          example: "WA"
+        postalCode:
+          type: string
+          example: "98126"
+        country:
+          type: string
+          example: "US"
+
+    # ─── Item ──────────────────────────────────────────────────────────────────
+    Item:
+      type: object
+      required:
+        - sku
+        - name
+        - category
+        - unitOfMeasure
+      properties:
+        id:
+          type: string
+          example: "ITEM-00891"
+        sku:
+          type: string
+          example: "MRN-ROPE-16MM-100M"
+        name:
+          type: string
+          example: "16mm Mooring Rope, 100m"
+        description:
+          type: string
+          example: "Double-braid nylon mooring line, UV-resistant, 16mm diameter, 100m coil"
+        category:
+          type: string
+          enum: [marine_supplies, provisions, fuel, safety_equipment, maintenance_parts, excursion_equipment, uniforms, cleaning_supplies, medical_supplies, office_supplies]
+          example: "marine_supplies"
+        unitOfMeasure:
+          type: string
+          example: "each"
+        standardCost:
+          type: number
+          format: float
+          example: 284.50
+        currency:
+          type: string
+          example: "USD"
+        preferredVendorId:
+          type: string
+          example: "VEND-0042"
+        reorderPoint:
+          type: integer
+          example: 5
+        reorderQuantity:
+          type: integer
+          example: 10
+        leadTimeDays:
+          type: integer
+          example: 14
+        hazmat:
+          type: boolean
+          example: false
+        active:
+          type: boolean
+          example: true
+
+    # ─── Location / Warehouse ──────────────────────────────────────────────────
+    Location:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "LOC-VESSEL-HE01"
+        name:
+          type: string
+          example: "MV Horizon Explorer — Main Hold"
+        type:
+          type: string
+          enum: [vessel, port_warehouse, bonded_warehouse, supplier_dock]
+          example: "vessel"
+        portCode:
+          type: string
+          example: "PORT-SEA"
+        active:
+          type: boolean
+          example: true
+
+    # ─── Inventory Balance ─────────────────────────────────────────────────────
+    InventoryBalance:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "INV-BAL-00234"
+        itemId:
+          type: string
+          example: "ITEM-00891"
+        itemSku:
+          type: string
+          example: "MRN-ROPE-16MM-100M"
+        itemName:
+          type: string
+          example: "16mm Mooring Rope, 100m"
+        locationId:
+          type: string
+          example: "LOC-VESSEL-HE01"
+        locationName:
+          type: string
+          example: "MV Horizon Explorer — Main Hold"
+        quantityOnHand:
+          type: number
+          example: 12
+        quantityOnOrder:
+          type: number
+          example: 10
+        quantityCommitted:
+          type: number
+          example: 2
+        quantityAvailable:
+          type: number
+          example: 10
+        unitOfMeasure:
+          type: string
+          example: "each"
+        lastCountDate:
+          type: string
+          format: date
+          example: "2026-02-28"
+        updatedAt:
+          type: string
+          format: date-time
+          example: "2026-03-01T06:15:00Z"
+
+    # ─── Purchase Order ────────────────────────────────────────────────────────
+    PurchaseOrder:
+      type: object
+      required:
+        - vendorId
+        - deliverToLocationId
+        - lines
+      properties:
+        id:
+          type: string
+          example: "PO-2026-00417"
+        vendorId:
+          type: string
+          example: "VEND-0042"
+        vendorName:
+          type: string
+          example: "Pacific Marine Supplies Ltd."
+        status:
+          type: string
+          enum: [draft, pending_approval, approved, sent_to_vendor, partially_received, fully_received, closed, cancelled]
+          example: "approved"
+        deliverToLocationId:
+          type: string
+          example: "LOC-VESSEL-HE01"
+        expectedDeliveryDate:
+          type: string
+          format: date
+          example: "2026-03-20"
+        currency:
+          type: string
+          example: "USD"
+        subtotal:
+          type: number
+          format: float
+          example: 3412.00
+        taxAmount:
+          type: number
+          format: float
+          example: 307.08
+        totalAmount:
+          type: number
+          format: float
+          example: 3719.08
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseOrderLine'
+        notes:
+          type: string
+          example: "Deliver to Pier 66 — contact Captain Walsh 48h in advance."
+        approvedBy:
+          type: string
+          example: "EMP-0023"
+        approvedAt:
+          type: string
+          format: date-time
+          example: "2026-03-10T11:30:00Z"
+        createdAt:
+          type: string
+          format: date-time
+          example: "2026-03-09T09:00:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+          example: "2026-03-10T11:30:00Z"
+
+    PurchaseOrderLine:
+      type: object
+      required:
+        - itemId
+        - quantity
+        - unitPrice
+      properties:
+        lineNumber:
+          type: integer
+          example: 1
+        itemId:
+          type: string
+          example: "ITEM-00891"
+        itemSku:
+          type: string
+          example: "MRN-ROPE-16MM-100M"
+        description:
+          type: string
+          example: "16mm Mooring Rope, 100m"
+        quantity:
+          type: number
+          example: 10
+        unitOfMeasure:
+          type: string
+          example: "each"
+        unitPrice:
+          type: number
+          format: float
+          example: 284.50
+        lineTotal:
+          type: number
+          format: float
+          example: 2845.00
+        quantityReceived:
+          type: number
+          example: 0
+        expectedDate:
+          type: string
+          format: date
+          example: "2026-03-20"
+
+    # ─── Goods Receipt ────────────────────────────────────────────────────────
+    GoodsReceipt:
+      type: object
+      required:
+        - purchaseOrderId
+        - receivedAtLocationId
+        - lines
+      properties:
+        id:
+          type: string
+          example: "RCPT-2026-00188"
+        purchaseOrderId:
+          type: string
+          example: "PO-2026-00417"
+        vendorId:
+          type: string
+          example: "VEND-0042"
+        receivedAtLocationId:
+          type: string
+          example: "LOC-VESSEL-HE01"
+        receivedAt:
+          type: string
+          format: date-time
+          example: "2026-03-20T14:05:00Z"
+        receivedBy:
+          type: string
+          example: "EMP-0077"
+        status:
+          type: string
+          enum: [draft, posted, voided]
+          example: "posted"
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/GoodsReceiptLine'
+        notes:
+          type: string
+          example: "All items inspected. 1 coil with minor scuff — accepted per QA."
+        createdAt:
+          type: string
+          format: date-time
+          example: "2026-03-20T14:10:00Z"
+
+    GoodsReceiptLine:
+      type: object
+      properties:
+        lineNumber:
+          type: integer
+          example: 1
+        purchaseOrderLineNumber:
+          type: integer
+          example: 1
+        itemId:
+          type: string
+          example: "ITEM-00891"
+        itemSku:
+          type: string
+          example: "MRN-ROPE-16MM-100M"
+        quantityOrdered:
+          type: number
+          example: 10
+        quantityReceived:
+          type: number
+          example: 10
+        unitOfMeasure:
+          type: string
+          example: "each"
+        conditionNotes:
+          type: string
+          example: "Good condition"
+
+    # ─── Shipment ─────────────────────────────────────────────────────────────
+    Shipment:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "SHIP-2026-00094"
+        purchaseOrderId:
+          type: string
+          example: "PO-2026-00417"
+        vendorId:
+          type: string
+          example: "VEND-0042"
+        carrier:
+          type: string
+          example: "Pacific Coast Freight"
+        trackingNumber:
+          type: string
+          example: "PCF-9928374650"
+        status:
+          type: string
+          enum: [booked, in_transit, at_port, delivered, exception]
+          example: "in_transit"
+        originLocationId:
+          type: string
+          example: "LOC-SUPPLIER-PACMARINE"
+        destinationLocationId:
+          type: string
+          example: "LOC-VESSEL-HE01"
+        estimatedArrival:
+          type: string
+          format: date-time
+          example: "2026-03-20T08:00:00Z"
+        actualArrival:
+          type: string
+          format: date-time
+          example: "2026-03-20T13:45:00Z"
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShipmentLine'
+        createdAt:
+          type: string
+          format: date-time
+          example: "2026-03-12T10:00:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+          example: "2026-03-15T16:30:00Z"
+
+    ShipmentLine:
+      type: object
+      properties:
+        lineNumber:
+          type: integer
+          example: 1
+        itemId:
+          type: string
+          example: "ITEM-00891"
+        itemSku:
+          type: string
+          example: "MRN-ROPE-16MM-100M"
+        quantityShipped:
+          type: number
+          example: 10
+        unitOfMeasure:
+          type: string
+          example: "each"
+
+    # ─── Transfer Order ───────────────────────────────────────────────────────
+    TransferOrder:
+      type: object
+      required:
+        - fromLocationId
+        - toLocationId
+        - lines
+      properties:
+        id:
+          type: string
+          example: "TO-2026-00055"
+        fromLocationId:
+          type: string
+          example: "LOC-WH-SEA-MAIN"
+        fromLocationName:
+          type: string
+          example: "Seattle Port Warehouse — Main"
+        toLocationId:
+          type: string
+          example: "LOC-VESSEL-HE02"
+        toLocationName:
+          type: string
+          example: "MV Horizon Discovery — Main Hold"
+        status:
+          type: string
+          enum: [draft, approved, in_transit, received, closed, cancelled]
+          example: "in_transit"
+        expectedTransferDate:
+          type: string
+          format: date
+          example: "2026-03-18"
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransferOrderLine'
+        notes:
+          type: string
+          example: "Pre-voyage provisioning transfer for Alaska season departure."
+        createdAt:
+          type: string
+          format: date-time
+          example: "2026-03-11T08:00:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+          example: "2026-03-15T09:45:00Z"
+
+    TransferOrderLine:
+      type: object
+      properties:
+        lineNumber:
+          type: integer
+          example: 1
+        itemId:
+          type: string
+          example: "ITEM-01120"
+        itemSku:
+          type: string
+          example: "PROV-SALMON-FRZN-KG"
+        description:
+          type: string
+          example: "Frozen Alaskan Salmon, per kg"
+        quantityRequested:
+          type: number
+          example: 120
+        quantityTransferred:
+          type: number
+          example: 120
+        unitOfMeasure:
+          type: string
+          example: "kg"
+
+    # ─── Vendor Bill ──────────────────────────────────────────────────────────
+    VendorBill:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "BILL-2026-00312"
+        vendorId:
+          type: string
+          example: "VEND-0042"
+        vendorName:
+          type: string
+          example: "Pacific Marine Supplies Ltd."
+        purchaseOrderId:
+          type: string
+          example: "PO-2026-00417"
+        vendorInvoiceNumber:
+          type: string
+          example: "PMS-INV-20260320"
+        status:
+          type: string
+          enum: [draft, pending_approval, approved, paid, partially_paid, voided, overdue]
+          example: "approved"
+        invoiceDate:
+          type: string
+          format: date
+          example: "2026-03-20"
+        dueDate:
+          type: string
+          format: date
+          example: "2026-04-19"
+        currency:
+          type: string
+          example: "USD"
+        subtotal:
+          type: number
+          format: float
+          example: 3412.00
+        taxAmount:
+          type: number
+          format: float
+          example: 307.08
+        totalAmount:
+          type: number
+          format: float
+          example: 3719.08
+        amountPaid:
+          type: number
+          format: float
+          example: 0.00
+        amountDue:
+          type: number
+          format: float
+          example: 3719.08
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/VendorBillLine'
+        createdAt:
+          type: string
+          format: date-time
+          example: "2026-03-21T09:00:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+          example: "2026-03-21T09:00:00Z"
+
+    VendorBillLine:
+      type: object
+      properties:
+        lineNumber:
+          type: integer
+          example: 1
+        itemId:
+          type: string
+          example: "ITEM-00891"
+        itemSku:
+          type: string
+          example: "MRN-ROPE-16MM-100M"
+        description:
+          type: string
+          example: "16mm Mooring Rope, 100m"
+        quantity:
+          type: number
+          example: 10
+        unitPrice:
+          type: number
+          format: float
+          example: 284.50
+        lineTotal:
+          type: number
+          format: float
+          example: 2845.00
+
+    # ─── Shared ───────────────────────────────────────────────────────────────
+    Pagination:
+      type: object
+      properties:
+        page:
+          type: integer
+          example: 1
+        pageSize:
+          type: integer
+          example: 25
+        totalItems:
+          type: integer
+          example: 142
+        totalPages:
+          type: integer
+          example: 6
+
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+          example: "NOT_FOUND"
+        message:
+          type: string
+          example: "Purchase order PO-2026-00417 not found."
+        details:
+          type: array
+          items:
+            type: string
+          example: ["Ensure the PO ID is correct and belongs to your subsidiary."]
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Paths
+# ─────────────────────────────────────────────────────────────────────────────
+paths:
+
+  # ── Vendors ─────────────────────────────────────────────────────────────────
+  /vendors:
+    get:
+      summary: List vendors
+      operationId: listVendors
+      tags: [Vendors]
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+            enum: [marine_supplies, provisions, fuel, safety_equipment, maintenance_parts, excursion_equipment, port_services, other]
+          example: "marine_supplies"
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, inactive, on_hold]
+          example: "active"
+        - name: portCode
+          in: query
+          schema:
+            type: string
+          example: "PORT-SEA"
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 25
+            maximum: 100
+      responses:
+        '200':
+          description: Paginated list of vendors
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Vendor'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+              example:
+                data:
+                  - id: "VEND-0042"
+                    name: "Pacific Marine Supplies Ltd."
+                    category: "marine_supplies"
+                    status: "active"
+                    currency: "USD"
+                    paymentTerms: "Net 30"
+                    taxId: "98-7654321"
+                    primaryContact:
+                      name: "Derek Nguyen"
+                      email: "d.nguyen@pacificmarinesupplies.com"
+                      phone: "+1-206-555-0198"
+                    address:
+                      street: "1820 Harbor Ave SW"
+                      city: "Seattle"
+                      state: "WA"
+                      postalCode: "98126"
+                      country: "US"
+                    preferredPorts: ["PORT-SEA", "PORT-ANC", "PORT-JNU"]
+                    createdAt: "2023-04-12T08:00:00Z"
+                    updatedAt: "2026-01-15T14:22:00Z"
+                  - id: "VEND-0017"
+                    name: "Alaska Provisions Co."
+                    category: "provisions"
+                    status: "active"
+                    currency: "USD"
+                    paymentTerms: "Net 15"
+                    taxId: "92-1234567"
+                    primaryContact:
+                      name: "Sandra Kowalski"
+                      email: "s.kowalski@alaskaprovisions.com"
+                      phone: "+1-907-555-0244"
+                    address:
+                      street: "450 W Ship Creek Ave"
+                      city: "Anchorage"
+                      state: "AK"
+                      postalCode: "99501"
+                      country: "US"
+                    preferredPorts: ["PORT-ANC", "PORT-JNU", "PORT-KTN"]
+                    createdAt: "2022-08-01T00:00:00Z"
+                    updatedAt: "2025-11-20T10:00:00Z"
+                pagination:
+                  page: 1
+                  pageSize: 25
+                  totalItems: 38
+                  totalPages: 2
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    post:
+      summary: Create a vendor
+      operationId: createVendor
+      tags: [Vendors]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Vendor'
+            example:
+              name: "Northern Fuel Services Inc."
+              category: "fuel"
+              status: "active"
+              currency: "USD"
+              paymentTerms: "Net 30"
+              taxId: "91-5551234"
+              primaryContact:
+                name: "Tom Halverson"
+                email: "t.halverson@northernfuel.com"
+                phone: "+1-907-555-0310"
+              address:
+                street: "88 Dock Street"
+                city: "Juneau"
+                state: "AK"
+                postalCode: "99801"
+                country: "US"
+              preferredPorts: ["PORT-JNU", "PORT-SKG"]
+      responses:
+        '201':
+          description: Vendor created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Vendor'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /vendors/{vendorId}:
+    get:
+      summary: Get a vendor
+      operationId: getVendor
+      tags: [Vendors]
+      parameters:
+        - name: vendorId
+          in: path
+          required: true
+          schema:
+            type: string
+          example: "VEND-0042"
+      responses:
+        '200':
+          description: Vendor record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Vendor'
+              example:
+                id: "VEND-0042"
+                name: "Pacific Marine Supplies Ltd."
+                category: "marine_supplies"
+                status: "active"
+                currency: "USD"
+                paymentTerms: "Net 30"
+                taxId: "98-7654321"
+                primaryContact:
+                  name: "Derek Nguyen"
+                  email: "d.nguyen@pacificmarinesupplies.com"
+                  phone: "+1-206-555-0198"
+                address:
+                  street: "1820 Harbor Ave SW"
+                  city: "Seattle"
+                  state: "WA"
+                  postalCode: "98126"
+                  country: "US"
+                preferredPorts: ["PORT-SEA", "PORT-ANC", "PORT-JNU"]
+                createdAt: "2023-04-12T08:00:00Z"
+                updatedAt: "2026-01-15T14:22:00Z"
+        '404':
+          description: Vendor not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    put:
+      summary: Update a vendor
+      operationId: updateVendor
+      tags: [Vendors]
+      parameters:
+        - name: vendorId
+          in: path
+          required: true
+          schema:
+            type: string
+          example: "VEND-0042"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Vendor'
+      responses:
+        '200':
+          description: Vendor updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Vendor'
+        '404':
+          description: Vendor not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  # ── Items ────────────────────────────────────────────────────────────────────
+  /items:
+    get:
+      summary: List inventory items
+      operationId: listItems
+      tags: [Items]
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+          example: "provisions"
+        - name: vendorId
+          in: query
+          schema:
+            type: string
+          example: "VEND-0017"
+        - name: active
+          in: query
+          schema:
+            type: boolean
+          example: true
+        - name: belowReorderPoint
+          in: query
+          description: Return only items where on-hand quantity is at or below the reorder point
+          schema:
+            type: boolean
+          example: false
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 25
+            maximum: 100
+      responses:
+        '200':
+          description: Paginated list of items
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Item'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+              example:
+                data:
+                  - id: "ITEM-00891"
+                    sku: "MRN-ROPE-16MM-100M"
+                    name: "16mm Mooring Rope, 100m"
+                    description: "Double-braid nylon mooring line, UV-resistant, 16mm diameter, 100m coil"
+                    category: "marine_supplies"
+                    unitOfMeasure: "each"
+                    standardCost: 284.50
+                    currency: "USD"
+                    preferredVendorId: "VEND-0042"
+                    reorderPoint: 5
+                    reorderQuantity: 10
+                    leadTimeDays: 14
+                    hazmat: false
+                    active: true
+                  - id: "ITEM-01120"
+                    sku: "PROV-SALMON-FRZN-KG"
+                    name: "Frozen Alaskan Salmon, per kg"
+                    description: "Wild-caught Alaskan sockeye salmon, IQF frozen, per kilogram"
+                    category: "provisions"
+                    unitOfMeasure: "kg"
+                    standardCost: 18.75
+                    currency: "USD"
+                    preferredVendorId: "VEND-0017"
+                    reorderPoint: 50
+                    reorderQuantity: 200
+                    leadTimeDays: 3
+                    hazmat: false
+                    active: true
+                  - id: "ITEM-00305"
+                    sku: "SAFE-LIFEJKT-ADL"
+                    name: "Adult Life Jacket, SOLAS Approved"
+                    description: "SOLAS-approved inflatable life jacket, adult, 150N buoyancy"
+                    category: "safety_equipment"
+                    unitOfMeasure: "each"
+                    standardCost: 142.00
+                    currency: "USD"
+                    preferredVendorId: "VEND-0058"
+                    reorderPoint: 20
+                    reorderQuantity: 50
+                    leadTimeDays: 21
+                    hazmat: false
+                    active: true
+                pagination:
+                  page: 1
+                  pageSize: 25
+                  totalItems: 214
+                  totalPages: 9
+
+    post:
+      summary: Create an item
+      operationId: createItem
+      tags: [Items]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Item'
+            example:
+              sku: "FUEL-MRNDSV-L"
+              name: "Marine Diesel Fuel, per liter"
+              category: "fuel"
+              unitOfMeasure: "liter"
+              standardCost: 1.24
+              currency: "USD"
+              preferredVendorId: "VEND-0031"
+              reorderPoint: 10000
+              reorderQuantity: 50000
+              leadTimeDays: 2
+              hazmat: true
+              active: true
+      responses:
+        '201':
+          description: Item created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+
+  /items/{itemId}:
+    get:
+      summary: Get an item
+      operationId: getItem
+      tags: [Items]
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+          example: "ITEM-00891"
+      responses:
+        '200':
+          description: Item record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+              example:
+                id: "ITEM-00891"
+                sku: "MRN-ROPE-16MM-100M"
+                name: "16mm Mooring Rope, 100m"
+                description: "Double-braid nylon mooring line, UV-resistant, 16mm diameter, 100m coil"
+                category: "marine_supplies"
+                unitOfMeasure: "each"
+                standardCost: 284.50
+                currency: "USD"
+                preferredVendorId: "VEND-0042"
+                reorderPoint: 5
+                reorderQuantity: 10
+                leadTimeDays: 14
+                hazmat: false
+                active: true
+        '404':
+          description: Item not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    put:
+      summary: Update an item
+      operationId: updateItem
+      tags: [Items]
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+          example: "ITEM-00891"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Item'
+      responses:
+        '200':
+          description: Item updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+
+  # ── Inventory Balances ───────────────────────────────────────────────────────
+  /inventory:
+    get:
+      summary: List inventory balances
+      operationId: listInventory
+      tags: [Inventory]
+      parameters:
+        - name: locationId
+          in: query
+          schema:
+            type: string
+          example: "LOC-VESSEL-HE01"
+        - name: itemId
+          in: query
+          schema:
+            type: string
+          example: "ITEM-01120"
+        - name: category
+          in: query
+          schema:
+            type: string
+          example: "provisions"
+        - name: belowReorderPoint
+          in: query
+          schema:
+            type: boolean
+          example: true
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 25
+            maximum: 100
+      responses:
+        '200':
+          description: Paginated list of inventory balances
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/InventoryBalance'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+              example:
+                data:
+                  - id: "INV-BAL-00234"
+                    itemId: "ITEM-00891"
+                    itemSku: "MRN-ROPE-16MM-100M"
+                    itemName: "16mm Mooring Rope, 100m"
+                    locationId: "LOC-VESSEL-HE01"
+                    locationName: "MV Horizon Explorer — Main Hold"
+                    quantityOnHand: 12
+                    quantityOnOrder: 10
+                    quantityCommitted: 2
+                    quantityAvailable: 10
+                    unitOfMeasure: "each"
+                    lastCountDate: "2026-02-28"
+                    updatedAt: "2026-03-01T06:15:00Z"
+                  - id: "INV-BAL-00412"
+                    itemId: "ITEM-01120"
+                    itemSku: "PROV-SALMON-FRZN-KG"
+                    itemName: "Frozen Alaskan Salmon, per kg"
+                    locationId: "LOC-VESSEL-HE01"
+                    locationName: "MV Horizon Explorer — Main Hold"
+                    quantityOnHand: 38
+                    quantityOnOrder: 200
+                    quantityCommitted: 0
+                    quantityAvailable: 38
+                    unitOfMeasure: "kg"
+                    lastCountDate: "2026-02-28"
+                    updatedAt: "2026-03-01T06:15:00Z"
+                  - id: "INV-BAL-00098"
+                    itemId: "ITEM-00305"
+                    itemSku: "SAFE-LIFEJKT-ADL"
+                    itemName: "Adult Life Jacket, SOLAS Approved"
+                    locationId: "LOC-VESSEL-HE02"
+                    locationName: "MV Horizon Discovery — Main Hold"
+                    quantityOnHand: 148
+                    quantityOnOrder: 0
+                    quantityCommitted: 0
+                    quantityAvailable: 148
+                    unitOfMeasure: "each"
+                    lastCountDate: "2026-03-05"
+                    updatedAt: "2026-03-05T10:00:00Z"
+                pagination:
+                  page: 1
+                  pageSize: 25
+                  totalItems: 487
+                  totalPages: 20
+
+  /inventory/{balanceId}:
+    get:
+      summary: Get an inventory balance
+      operationId: getInventoryBalance
+      tags: [Inventory]
+      parameters:
+        - name: balanceId
+          in: path
+          required: true
+          schema:
+            type: string
+          example: "INV-BAL-00234"
+      responses:
+        '200':
+          description: Inventory balance record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryBalance'
+              example:
+                id: "INV-BAL-00234"
+                itemId: "ITEM-00891"
+                itemSku: "MRN-ROPE-16MM-100M"
+                itemName: "16mm Mooring Rope, 100m"
+                locationId: "LOC-VESSEL-HE01"
+                locationName: "MV Horizon Explorer — Main Hold"
+                quantityOnHand: 12
+                quantityOnOrder: 10
+                quantityCommitted: 2
+                quantityAvailable: 10
+                unitOfMeasure: "each"
+                lastCountDate: "2026-02-28"
+                updatedAt: "2026-03-01T06:15:00Z"
+        '404':
+          description: Inventory balance not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  # ── Purchase Orders ──────────────────────────────────────────────────────────
+  /purchase-orders:
+    get:
+      summary: List purchase orders
+      operationId: listPurchaseOrders
+      tags: [Purchase Orders]
+      parameters:
+        - name: vendorId
+          in: query
+          schema:
+            type: string
+          example: "VEND-0042"
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [draft, pending_approval, approved, sent_to_vendor, partially_received, fully_received, closed, cancelled]
+          example: "approved"
+        - name: locationId
+          in: query
+          schema:
+            type: string
+          example: "LOC-VESSEL-HE01"
+        - name: expectedDeliveryFrom
+          in: query
+          schema:
+            type: string
+            format: date
+          example: "2026-03-01"
+        - name: expectedDeliveryTo
+          in: query
+          schema:
+            type: string
+            format: date
+          example: "2026-03-31"
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 25
+            maximum: 100
+      responses:
+        '200':
+          description: Paginated list of purchase orders
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PurchaseOrder'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+              example:
+                data:
+                  - id: "PO-2026-00417"
+                    vendorId: "VEND-0042"
+                    vendorName: "Pacific Marine Supplies Ltd."
+                    status: "approved"
+                    deliverToLocationId: "LOC-VESSEL-HE01"
+                    expectedDeliveryDate: "2026-03-20"
+                    currency: "USD"
+                    subtotal: 3412.00
+                    taxAmount: 307.08
+                    totalAmount: 3719.08
+                    lines:
+                      - lineNumber: 1
+                        itemId: "ITEM-00891"
+                        itemSku: "MRN-ROPE-16MM-100M"
+                        description: "16mm Mooring Rope, 100m"
+                        quantity: 10
+                        unitOfMeasure: "each"
+                        unitPrice: 284.50
+                        lineTotal: 2845.00
+                        quantityReceived: 0
+                        expectedDate: "2026-03-20"
+                      - lineNumber: 2
+                        itemId: "ITEM-00905"
+                        itemSku: "MRN-ANCHOR-CHAIN-10M"
+                        description: "Anchor Chain Section, 10m, 16mm stud link"
+                        quantity: 3
+                        unitOfMeasure: "each"
+                        unitPrice: 189.00
+                        lineTotal: 567.00
+                        quantityReceived: 0
+                        expectedDate: "2026-03-20"
+                    notes: "Deliver to Pier 66 — contact Captain Walsh 48h in advance."
+                    approvedBy: "EMP-0023"
+                    approvedAt: "2026-03-10T11:30:00Z"
+                    createdAt: "2026-03-09T09:00:00Z"
+                    updatedAt: "2026-03-10T11:30:00Z"
+                pagination:
+                  page: 1
+                  pageSize: 25
+                  totalItems: 63
+                  totalPages: 3
+
+    post:
+      summary: Create a purchase order
+      operationId: createPurchaseOrder
+      tags: [Purchase Orders]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrder'
+            example:
+              vendorId: "VEND-0017"
+              deliverToLocationId: "LOC-VESSEL-HE02"
+              expectedDeliveryDate: "2026-03-18"
+              currency: "USD"
+              lines:
+                - itemId: "ITEM-01120"
+                  quantity: 120
+                  unitOfMeasure: "kg"
+                  unitPrice: 18.75
+                  expectedDate: "2026-03-18"
+                - itemId: "ITEM-01145"
+                  quantity: 80
+                  unitOfMeasure: "kg"
+                  unitPrice: 12.40
+                  expectedDate: "2026-03-18"
+              notes: "Pre-voyage provisioning for Alaska season — vessel departs March 22."
+      responses:
+        '201':
+          description: Purchase order created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /purchase-orders/{purchaseOrderId}:
+    get:
+      summary: Get a purchase order
+      operationId: getPurchaseOrder
+      tags: [Purchase Orders]
+      parameters:
+        - name: purchaseOrderId
+          in: path
+          required: true
+          schema:
+            type: string
+          example: "PO-2026-00417"
+      responses:
+        '200':
+          description: Purchase order record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+        '404':
+          description: Purchase order not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    put:
+      summary: Update a purchase order
+      operationId: updatePurchaseOrder
+      tags: [Purchase Orders]
+      parameters:
+        - name: purchaseOrderId
+          in: path
+          required: true
+          schema:
+            type: string
+          example: "PO-2026-00417"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrder'
+      responses:
+        '200':
+          description: Purchase order updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+        '409':
+          description: Cannot update a closed or cancelled purchase order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    delete:
+      summary: Cancel a purchase order
+      operationId: cancelPurchaseOrder
+      tags: [Purchase Orders]
+      parameters:
+        - name: purchaseOrderId
+          in: path
+          required: true
+          schema:
+            type: string
+          example: "PO-2026-00417"
+      responses:
+        '204':
+          description: Purchase order cancelled
+        '409':
+          description: Cannot cancel a PO that has received goods
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  # ── Goods Receipts ───────────────────────────────────────────────────────────
+  /goods-receipts:
+    get:
+      summary: List goods receipts
+      operationId: listGoodsReceipts
+      tags: [Goods Receipts]
+      parameters:
+        - name: purchaseOrderId
+          in: query
+          schema:
+            type: string
+          example: "PO-2026-00417"
+        - name: vendorId
+          in: query
+          schema:
+            type: string
+          example: "VEND-0042"
+        - name: locationId
+          in: query
+          schema:
+            type: string
+          example: "LOC-VESSEL-HE01"
+        - name: receivedFrom
+          in: query
+          schema:
+            type: string
+            format: date
+          example: "2026-03-01"
+        - name: receivedTo
+          in: query
+          schema:
+            type: string
+            format: date
+          example: "2026-03-31"
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 25
+            maximum: 100
+      responses:
+        '200':
+          description: Paginated list of goods receipts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/GoodsReceipt'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+              example:
+                data:
+                  - id: "RCPT-2026-00188"
+                    purchaseOrderId: "PO-2026-00417"
+                    vendorId: "VEND-0042"
+                    receivedAtLocationId: "LOC-VESSEL-HE01"
+                    receivedAt: "2026-03-20T14:05:00Z"
+                    receivedBy: "EMP-0077"
+                    status: "posted"
+                    lines:
+                      - lineNumber: 1
+                        purchaseOrderLineNumber: 1
+                        itemId: "ITEM-00891"
+                        itemSku: "MRN-ROPE-16MM-100M"
+                        quantityOrdered: 10
+                        quantityReceived: 10
+                        unitOfMeasure: "each"
+                        conditionNotes: "Good condition"
+                      - lineNumber: 2
+                        purchaseOrderLineNumber: 2
+                        itemId: "ITEM-00905"
+                        itemSku: "MRN-ANCHOR-CHAIN-10M"
+                        quantityOrdered: 3
+                        quantityReceived: 3
+                        unitOfMeasure: "each"
+                        conditionNotes: "Good condition"
+                    notes: "All items inspected. 1 coil with minor scuff — accepted per QA."
+                    createdAt: "2026-03-20T14:10:00Z"
+                pagination:
+                  page: 1
+                  pageSize: 25
+                  totalItems: 29
+                  totalPages: 2
+
+    post:
+      summary: Create a goods receipt
+      operationId: createGoodsReceipt
+      tags: [Goods Receipts]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoodsReceipt'
+            example:
+              purchaseOrderId: "PO-2026-00417"
+              receivedAtLocationId: "LOC-VESSEL-HE01"
+              receivedBy: "EMP-0077"
+              lines:
+                - purchaseOrderLineNumber: 1
+                  itemId: "ITEM-00891"
+                  quantityReceived: 10
+                  unitOfMeasure: "each"
+                  conditionNotes: "Good condition"
+                - purchaseOrderLineNumber: 2
+                  itemId: "ITEM-00905"
+                  quantityReceived: 3
+                  unitOfMeasure: "each"
+                  conditionNotes: "Good condition"
+              notes: "All items inspected. 1 coil with minor scuff — accepted per QA."
+      responses:
+        '201':
+          description: Goods receipt created and inventory updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoodsReceipt'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /goods-receipts/{receiptId}:
+    get:
+      summary: Get a goods receipt
+      operationId: getGoodsReceipt
+      tags: [Goods Receipts]
+      parameters:
+        - name: receiptId
+          in: path
+          required: true
+          schema:
+            type: string
+          example: "RCPT-2026-00188"
+      responses:
+        '200':
+          description: Goods receipt record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoodsReceipt'
+        '404':
+          description: Goods receipt not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  # ── Shipments ────────────────────────────────────────────────────────────────
+  /shipments:
+    get:
+      summary: List shipments
+      operationId: listShipments
+      tags: [Shipments]
+      parameters:
+        - name: purchaseOrderId
+          in: query
+          schema:
+            type: string
+          example: "PO-2026-00417"
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [booked, in_transit, at_port, delivered, exception]
+          example: "in_transit"
+        - name: destinationLocationId
+          in: query
+          schema:
+            type: string
+          example: "LOC-VESSEL-HE01"
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 25
+            maximum: 100
+      responses:
+        '200':
+          description: Paginated list of shipments
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Shipment'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+              example:
+                data:
+                  - id: "SHIP-2026-00094"
+                    purchaseOrderId: "PO-2026-00417"
+                    vendorId: "VEND-0042"
+                    carrier: "Pacific Coast Freight"
+                    trackingNumber: "PCF-9928374650"
+                    status: "in_transit"
+                    originLocationId: "LOC-SUPPLIER-PACMARINE"
+                    destinationLocationId: "LOC-VESSEL-HE01"
+                    estimatedArrival: "2026-03-20T08:00:00Z"
+                    actualArrival: "2026-03-20T13:45:00Z"
+                    lines:
+                      - lineNumber: 1
+                        itemId: "ITEM-00891"
+                        itemSku: "MRN-ROPE-16MM-100M"
+                        quantityShipped: 10
+                        unitOfMeasure: "each"
+                      - lineNumber: 2
+                        itemId: "ITEM-00905"
+                        itemSku: "MRN-ANCHOR-CHAIN-10M"
+                        quantityShipped: 3
+                        unitOfMeasure: "each"
+                    createdAt: "2026-03-12T10:00:00Z"
+                    updatedAt: "2026-03-15T16:30:00Z"
+                pagination:
+                  page: 1
+                  pageSize: 25
+                  totalItems: 17
+                  totalPages: 1
+
+    post:
+      summary: Create a shipment
+      operationId: createShipment
+      tags: [Shipments]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Shipment'
+            example:
+              purchaseOrderId: "PO-2026-00417"
+              vendorId: "VEND-0042"
+              carrier: "Pacific Coast Freight"
+              trackingNumber: "PCF-9928374650"
+              originLocationId: "LOC-SUPPLIER-PACMARINE"
+              destinationLocationId: "LOC-VESSEL-HE01"
+              estimatedArrival: "2026-03-20T08:00:00Z"
+              lines:
+                - itemId: "ITEM-00891"
+                  quantityShipped: 10
+                  unitOfMeasure: "each"
+                - itemId: "ITEM-00905"
+                  quantityShipped: 3
+                  unitOfMeasure: "each"
+      responses:
+        '201':
+          description: Shipment created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+
+  /shipments/{shipmentId}:
+    get:
+      summary: Get a shipment
+      operationId: getShipment
+      tags: [Shipments]
+      parameters:
+        - name: shipmentId
+          in: path
+          required: true
+          schema:
+            type: string
+          example: "SHIP-2026-00094"
+      responses:
+        '200':
+          description: Shipment record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+        '404':
+          description: Shipment not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    put:
+      summary: Update a shipment (e.g. status, tracking, actual arrival)
+      operationId: updateShipment
+      tags: [Shipments]
+      parameters:
+        - name: shipmentId
+          in: path
+          required: true
+          schema:
+            type: string
+          example: "SHIP-2026-00094"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Shipment'
+            example:
+              status: "delivered"
+              actualArrival: "2026-03-20T13:45:00Z"
+      responses:
+        '200':
+          description: Shipment updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+
+  # ── Transfer Orders ──────────────────────────────────────────────────────────
+  /transfer-orders:
+    get:
+      summary: List transfer orders
+      operationId: listTransferOrders
+      tags: [Transfer Orders]
+      parameters:
+        - name: fromLocationId
+          in: query
+          schema:
+            type: string
+          example: "LOC-WH-SEA-MAIN"
+        - name: toLocationId
+          in: query
+          schema:
+            type: string
+          example: "LOC-VESSEL-HE02"
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [draft, approved, in_transit, received, closed, cancelled]
+          example: "in_transit"
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 25
+            maximum: 100
+      responses:
+        '200':
+          description: Paginated list of transfer orders
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TransferOrder'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+              example:
+                data:
+                  - id: "TO-2026-00055"
+                    fromLocationId: "LOC-WH-SEA-MAIN"
+                    fromLocationName: "Seattle Port Warehouse — Main"
+                    toLocationId: "LOC-VESSEL-HE02"
+                    toLocationName: "MV Horizon Discovery — Main Hold"
+                    status: "in_transit"
+                    expectedTransferDate: "2026-03-18"
+                    lines:
+                      - lineNumber: 1
+                        itemId: "ITEM-01120"
+                        itemSku: "PROV-SALMON-FRZN-KG"
+                        description: "Frozen Alaskan Salmon, per kg"
+                        quantityRequested: 120
+                        quantityTransferred: 120
+                        unitOfMeasure: "kg"
+                      - lineNumber: 2
+                        itemId: "ITEM-01088"
+                        itemSku: "CLEAN-DEGREASER-5L"
+                        description: "Marine Degreaser, 5L jug"
+                        quantityRequested: 24
+                        quantityTransferred: 24
+                        unitOfMeasure: "each"
+                    notes: "Pre-voyage provisioning transfer for Alaska season departure."
+                    createdAt: "2026-03-11T08:00:00Z"
+                    updatedAt: "2026-03-15T09:45:00Z"
+                pagination:
+                  page: 1
+                  pageSize: 25
+                  totalItems: 11
+                  totalPages: 1
+
+    post:
+      summary: Create a transfer order
+      operationId: createTransferOrder
+      tags: [Transfer Orders]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferOrder'
+            example:
+              fromLocationId: "LOC-WH-SEA-MAIN"
+              toLocationId: "LOC-VESSEL-HE02"
+              expectedTransferDate: "2026-03-18"
+              lines:
+                - itemId: "ITEM-01120"
+                  quantityRequested: 120
+                  unitOfMeasure: "kg"
+                - itemId: "ITEM-01088"
+                  quantityRequested: 24
+                  unitOfMeasure: "each"
+              notes: "Pre-voyage provisioning transfer for Alaska season departure."
+      responses:
+        '201':
+          description: Transfer order created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferOrder'
+
+  /transfer-orders/{transferOrderId}:
+    get:
+      summary: Get a transfer order
+      operationId: getTransferOrder
+      tags: [Transfer Orders]
+      parameters:
+        - name: transferOrderId
+          in: path
+          required: true
+          schema:
+            type: string
+          example: "TO-2026-00055"
+      responses:
+        '200':
+          description: Transfer order record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferOrder'
+        '404':
+          description: Transfer order not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    put:
+      summary: Update a transfer order
+      operationId: updateTransferOrder
+      tags: [Transfer Orders]
+      parameters:
+        - name: transferOrderId
+          in: path
+          required: true
+          schema:
+            type: string
+          example: "TO-2026-00055"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferOrder'
+            example:
+              fromLocationId: "LOC-WH-SEA-MAIN"
+              toLocationId: "LOC-VESSEL-HE02"
+              status: "received"
+              lines:
+                - lineNumber: 1
+                  itemId: "ITEM-01120"
+                  itemSku: "PROV-SALMON-FRZN-KG"
+                  description: "Frozen Alaskan Salmon, per kg"
+                  quantityRequested: 120
+                  quantityTransferred: 120
+                  unitOfMeasure: "kg"
+      responses:
+        '200':
+          description: Transfer order updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferOrder'
+
+  # ── Vendor Bills ─────────────────────────────────────────────────────────────
+  /vendor-bills:
+    get:
+      summary: List vendor bills
+      operationId: listVendorBills
+      tags: [Vendor Bills]
+      parameters:
+        - name: vendorId
+          in: query
+          schema:
+            type: string
+          example: "VEND-0042"
+        - name: purchaseOrderId
+          in: query
+          schema:
+            type: string
+          example: "PO-2026-00417"
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [draft, pending_approval, approved, paid, partially_paid, voided, overdue]
+          example: "approved"
+        - name: dueDateFrom
+          in: query
+          schema:
+            type: string
+            format: date
+          example: "2026-04-01"
+        - name: dueDateTo
+          in: query
+          schema:
+            type: string
+            format: date
+          example: "2026-04-30"
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 25
+            maximum: 100
+      responses:
+        '200':
+          description: Paginated list of vendor bills
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/VendorBill'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+              example:
+                data:
+                  - id: "BILL-2026-00312"
+                    vendorId: "VEND-0042"
+                    vendorName: "Pacific Marine Supplies Ltd."
+                    purchaseOrderId: "PO-2026-00417"
+                    vendorInvoiceNumber: "PMS-INV-20260320"
+                    status: "approved"
+                    invoiceDate: "2026-03-20"
+                    dueDate: "2026-04-19"
+                    currency: "USD"
+                    subtotal: 3412.00
+                    taxAmount: 307.08
+                    totalAmount: 3719.08
+                    amountPaid: 0.00
+                    amountDue: 3719.08
+                    lines:
+                      - lineNumber: 1
+                        itemId: "ITEM-00891"
+                        itemSku: "MRN-ROPE-16MM-100M"
+                        description: "16mm Mooring Rope, 100m"
+                        quantity: 10
+                        unitPrice: 284.50
+                        lineTotal: 2845.00
+                      - lineNumber: 2
+                        itemId: "ITEM-00905"
+                        itemSku: "MRN-ANCHOR-CHAIN-10M"
+                        description: "Anchor Chain Section, 10m, 16mm stud link"
+                        quantity: 3
+                        unitPrice: 189.00
+                        lineTotal: 567.00
+                    createdAt: "2026-03-21T09:00:00Z"
+                    updatedAt: "2026-03-21T09:00:00Z"
+                pagination:
+                  page: 1
+                  pageSize: 25
+                  totalItems: 44
+                  totalPages: 2
+
+    post:
+      summary: Create a vendor bill
+      operationId: createVendorBill
+      tags: [Vendor Bills]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VendorBill'
+            example:
+              vendorId: "VEND-0042"
+              purchaseOrderId: "PO-2026-00417"
+              vendorInvoiceNumber: "PMS-INV-20260320"
+              invoiceDate: "2026-03-20"
+              dueDate: "2026-04-19"
+              currency: "USD"
+              lines:
+                - itemId: "ITEM-00891"
+                  description: "16mm Mooring Rope, 100m"
+                  quantity: 10
+                  unitPrice: 284.50
+                - itemId: "ITEM-00905"
+                  description: "Anchor Chain Section, 10m"
+                  quantity: 3
+                  unitPrice: 189.00
+      responses:
+        '201':
+          description: Vendor bill created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VendorBill'
+        '409':
+          description: Duplicate vendor invoice number
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /vendor-bills/{billId}:
+    get:
+      summary: Get a vendor bill
+      operationId: getVendorBill
+      tags: [Vendor Bills]
+      parameters:
+        - name: billId
+          in: path
+          required: true
+          schema:
+            type: string
+          example: "BILL-2026-00312"
+      responses:
+        '200':
+          description: Vendor bill record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VendorBill'
+        '404':
+          description: Vendor bill not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    put:
+      summary: Update a vendor bill
+      operationId: updateVendorBill
+      tags: [Vendor Bills]
+      parameters:
+        - name: billId
+          in: path
+          required: true
+          schema:
+            type: string
+          example: "BILL-2026-00312"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VendorBill'
+            example:
+              status: "paid"
+              amountPaid: 3719.08
+              amountDue: 0.00
+      responses:
+        '200':
+          description: Vendor bill updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VendorBill'
+
+  # ── Locations ────────────────────────────────────────────────────────────────
+  /locations:
+    get:
+      summary: List locations
+      operationId: listLocations
+      tags: [Locations]
+      parameters:
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [vessel, port_warehouse, bonded_warehouse, supplier_dock]
+          example: "vessel"
+        - name: active
+          in: query
+          schema:
+            type: boolean
+          example: true
+      responses:
+        '200':
+          description: List of locations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Location'
+              example:
+                data:
+                  - id: "LOC-VESSEL-HE01"
+                    name: "MV Horizon Explorer — Main Hold"
+                    type: "vessel"
+                    portCode: "PORT-SEA"
+                    active: true
+                  - id: "LOC-VESSEL-HE02"
+                    name: "MV Horizon Discovery — Main Hold"
+                    type: "vessel"
+                    portCode: "PORT-ANC"
+                    active: true
+                  - id: "LOC-WH-SEA-MAIN"
+                    name: "Seattle Port Warehouse — Main"
+                    type: "port_warehouse"
+                    portCode: "PORT-SEA"
+                    active: true
+                  - id: "LOC-WH-ANC-BOND"
+                    name: "Anchorage Bonded Warehouse"
+                    type: "bonded_warehouse"
+                    portCode: "PORT-ANC"
+                    active: true
+
+tags:
+  - name: Vendors
+    description: Manage supplier and vendor master data
+  - name: Items
+    description: Manage inventory item catalog (supply items, provisions, equipment)
+  - name: Inventory
+    description: View real-time inventory balances by location
+  - name: Purchase Orders
+    description: Create and manage purchase orders to vendors
+  - name: Goods Receipts
+    description: Record receipt of goods against purchase orders
+  - name: Shipments
+    description: Track inbound shipments from vendors
+  - name: Transfer Orders
+    description: Move inventory between vessels and warehouses
+  - name: Vendor Bills
+    description: Manage vendor invoices and accounts payable
+  - name: Locations
+    description: Vessels, port warehouses, and bonded warehouses
